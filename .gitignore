@@ -1,0 +1,15 @@
+# Build outputs and local caches
+.buildozer/
+bin/
+__pycache__/
+*.py[cod]
+
+# Local source document and Word lock files
+NetSpeed.docx
+~$*.docx
+
+# Signing keys and local credentials
+*.jks
+*.keystore
+.env
+.env.*

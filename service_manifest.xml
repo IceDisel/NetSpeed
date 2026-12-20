@@ -1,0 +1,12 @@
+<service
+    android:name="org.example.netspeed.SpeedService"
+    android:enabled="true"
+    android:exported="false"
+    android:stopWithTask="false"
+    android:foregroundServiceType="specialUse">
+
+    <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="User initiated continuous network throughput monitor with a persistent live notification" />
+
+</service>
