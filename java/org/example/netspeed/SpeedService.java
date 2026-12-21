@@ -45,7 +45,7 @@ public class SpeedService extends Service {
 
     // Уникальное имя канала уведомлений.
     private static final String CHANNEL_ID =
-            "netspeed_monitor";
+            "netspeed_monitor_priority";
 
     // Уникальный идентификатор уведомления.
     private static final int NOTIFICATION_ID = 1001;
@@ -114,9 +114,9 @@ public class SpeedService extends Service {
                             // Название в настройках Android.
                             "Скорость интернета",
 
-                            // Низкая важность.
-                            // Уведомление не должно издавать звук.
-                            NotificationManager.IMPORTANCE_LOW
+                            // Высокая важность повышает приоритет
+                            // постоянного индикатора в интерфейсе Android.
+                            NotificationManager.IMPORTANCE_HIGH
                     );
 
             // Описание канала.

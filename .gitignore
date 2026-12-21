@@ -3,6 +3,7 @@
 bin/
 __pycache__/
 *.py[cod]
+phone-screenshot.png
 
 # Local source document and Word lock files
 NetSpeed.docx

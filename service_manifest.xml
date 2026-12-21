@@ -1,5 +1,6 @@
 <service
     android:name="org.example.netspeed.SpeedService"
+    android:process=":speed_monitor"
     android:enabled="true"
     android:exported="false"
     android:stopWithTask="false"
