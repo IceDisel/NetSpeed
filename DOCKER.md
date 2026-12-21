@@ -97,5 +97,22 @@ Android 17 использует API 37. В доступном стабильно
 Android 17 / API 37; Android открыл главный экран без ошибки запуска.
 
 Отладочный APK автоматически подписывается сертификатом Android Debug. Для
-публикации подготовь отдельный release keystore и настрой его подпись перед
-сборкой release-варианта.
+публикации используется постоянный release keystore `netspeed-release`. Его
+файл и локальные данные подписи находятся в `signing/`; эта папка исключена из
+Git.
+
+Собрать подписанный APK версии из `buildozer.spec` можно из PowerShell:
+
+```powershell
+docker run --rm `
+  -v "${PWD}:/workspace" `
+  -v "netspeed-buildozer:/root/.buildozer" `
+  netspeed-build bash -lc 'cd /workspace && set -a && source signing/.env && set +a && buildozer -v android release'
+```
+
+Готовый APK появится в `bin/` с суффиксом `-release.apk`. Для всех следующих
+обновлений нужно подписывать приложение тем же ключом. Сделай защищённые
+резервные копии `signing/netspeed-release.jks` и `signing/.env` и храни их
+отдельно от репозитория. Потеря ключа или пароля не позволит выпускать
+обновления, устанавливаемые поверх этой версии. Debug APK подписан другим
+сертификатом и не устанавливается поверх release APK.
