@@ -19,6 +19,12 @@ from kivy.uix.label import Label
 # Кнопки.
 from kivy.uix.button import Button
 
+# Отдельные экраны мониторинга и информации о приложении.
+from kivy.uix.screenmanager import Screen, ScreenManager
+
+# Прокручиваемый текст для раздела «О программе».
+from kivy.uix.scrollview import ScrollView
+
 # Планировщик периодических задач.
 from kivy.clock import Clock
 
@@ -102,6 +108,9 @@ def format_speed(speed):
 
 class NetSpeedApp(App):
 
+    # Версия приложения, показанная в разделе «О программе».
+    app_version = "1.1.0"
+
     def build(self):
         """
         Метод build вызывается при создании приложения.
@@ -128,12 +137,25 @@ class NetSpeedApp(App):
         # Время предыдущего измерения.
         self.previous_time = None
 
+        # Состояние фонового мониторинга и его обновления.
+        self.monitoring = False
+        self.update_event = None
+
+        # Создаём менеджер экранов.
+        screen_manager = ScreenManager()
+
+        # Создаём экран мониторинга.
+        monitor_screen = Screen(name="monitor")
+
         # Создаём основной вертикальный контейнер.
         layout = BoxLayout(
             orientation="vertical",
             padding=dp(24),
             spacing=dp(12)
         )
+
+        monitor_screen.add_widget(layout)
+        screen_manager.add_widget(monitor_screen)
 
         # ----------------------------------------------------
         # Заголовок приложения
@@ -199,10 +221,10 @@ class NetSpeedApp(App):
         layout.add_widget(self.upload_label)
 
         # ----------------------------------------------------
-        # Кнопка запуска фоновой службы
+        # Одна кнопка запуска и остановки мониторинга.
         # ----------------------------------------------------
 
-        self.start_button = Button(
+        self.monitor_button = Button(
             text="Запустить мониторинг",
             font_size="18sp",
             size_hint_y=None,
@@ -211,32 +233,28 @@ class NetSpeedApp(App):
             background_color=(0.05, 0.65, 0.35, 1)
         )
 
-        # При нажатии вызывается метод start_monitoring.
-        self.start_button.bind(
-            on_release=self.start_monitoring
+        # Обработчик сам выбирает запуск или остановку.
+        self.monitor_button.bind(
+            on_release=self.toggle_monitoring
         )
 
-        layout.add_widget(self.start_button)
+        layout.add_widget(self.monitor_button)
 
-        # ----------------------------------------------------
-        # Кнопка остановки фоновой службы
-        # ----------------------------------------------------
-
-        self.stop_button = Button(
-            text="Остановить мониторинг",
-            font_size="18sp",
+        # Переход к отдельному экрану с описанием приложения.
+        about_button = Button(
+            text="О программе",
+            font_size="16sp",
             size_hint_y=None,
-            height=dp(60),
+            height=dp(48),
             background_normal="",
-            background_color=(0.8, 0.2, 0.2, 1)
+            background_color=(0.16, 0.22, 0.32, 1)
         )
-
-        # При нажатии вызывается метод stop_monitoring.
-        self.stop_button.bind(
-            on_release=self.stop_monitoring
+        about_button.bind(
+            on_release=lambda instance: setattr(
+                screen_manager, "current", "about"
+            )
         )
-
-        layout.add_widget(self.stop_button)
+        layout.add_widget(about_button)
 
         # ----------------------------------------------------
         # Строка состояния приложения
@@ -260,19 +278,12 @@ class NetSpeedApp(App):
         layout.add_widget(self.status_label)
 
         # ----------------------------------------------------
-        # Запуск обновления данных на экране приложения
+        # Восстанавливаем состояние службы после открытия экрана.
         # ----------------------------------------------------
 
         if platform == "android":
 
-            # Вызываем update_speed каждую секунду.
-            Clock.schedule_interval(
-                self.update_speed,
-                1
-            )
-
-            # Получаем первые показания счётчиков.
-            self.update_speed(0)
+            self.sync_monitoring_state()
 
         else:
 
@@ -282,8 +293,155 @@ class NetSpeedApp(App):
                 "Измерение доступно на Android."
             )
 
+        # ----------------------------------------------------
+        # Экран «О программе»
+        # ----------------------------------------------------
+
+        about_screen = Screen(name="about")
+        about_layout = BoxLayout(
+            orientation="vertical",
+            padding=dp(24),
+            spacing=dp(16)
+        )
+
+        about_title = Label(
+            text="О программе",
+            font_size="28sp",
+            bold=True,
+            size_hint_y=None,
+            height=dp(54),
+            color=(1, 1, 1, 1)
+        )
+        about_layout.add_widget(about_title)
+
+        about_scroll = ScrollView(do_scroll_x=False)
+        about_text = Label(
+            text=(
+                f"NetSpeed {self.app_version}\n\n"
+                "Приложение показывает текущую скорость "
+                "загрузки и отдачи данных.\n\n"
+                "При включённом мониторинге скорость также "
+                "отображается значком в строке состояния Android. "
+                "Фоновая служба продолжает работу, когда окно "
+                "приложения свёрнуто или закрыто из списка последних.\n\n"
+                "Для запуска фонового индикатора требуется "
+                "разрешить уведомления."
+            ),
+            font_size="17sp",
+            halign="left",
+            valign="top",
+            size_hint_y=None,
+            color=(0.82, 0.86, 0.92, 1)
+        )
+        about_text.bind(
+            width=lambda widget, width: setattr(
+                widget, "text_size", (width, None)
+            )
+        )
+        about_text.bind(
+            texture_size=lambda widget, size: setattr(
+                widget, "height", size[1]
+            )
+        )
+        about_scroll.add_widget(about_text)
+        about_layout.add_widget(about_scroll)
+
+        back_button = Button(
+            text="Назад",
+            font_size="17sp",
+            size_hint_y=None,
+            height=dp(52),
+            background_normal="",
+            background_color=(0.16, 0.22, 0.32, 1)
+        )
+        back_button.bind(
+            on_release=lambda instance: setattr(
+                screen_manager, "current", "monitor"
+            )
+        )
+        about_layout.add_widget(back_button)
+
+        about_screen.add_widget(about_layout)
+        screen_manager.add_widget(about_screen)
+
         # Возвращаем готовый интерфейс.
-        return layout
+        return screen_manager
+
+    # ========================================================
+    # Синхронизация состояния мониторинга
+    # ========================================================
+
+    def is_monitoring(self):
+        """Проверяем наличие foreground-уведомления службы."""
+
+        if platform != "android":
+            return False
+
+        try:
+            activity = PythonActivity.mActivity
+            notification_manager = activity.getSystemService(
+                "notification"
+            )
+
+            for notification in notification_manager.getActiveNotifications():
+                if notification.getId() == 1001:
+                    return True
+
+        except Exception:
+            return False
+
+        return False
+
+    def sync_monitoring_state(self):
+        """Обновляем кнопку и сбор показаний по состоянию службы."""
+
+        self.set_monitoring_state(
+            self.is_monitoring(),
+            status=None
+        )
+
+    def set_monitoring_state(self, active, status=None):
+
+        self.monitoring = active
+
+        if active:
+            self.monitor_button.text = "Остановить мониторинг"
+            self.monitor_button.background_color = (
+                0.8, 0.2, 0.2, 1
+            )
+
+            if self.update_event is None:
+                self.update_event = Clock.schedule_interval(
+                    self.update_speed,
+                    1
+                )
+
+            self.update_speed(0)
+
+            if status is None:
+                self.status_label.text = "Мониторинг запущен"
+
+        else:
+            self.monitor_button.text = "Запустить мониторинг"
+            self.monitor_button.background_color = (
+                0.05, 0.65, 0.35, 1
+            )
+
+            if self.update_event is not None:
+                self.update_event.cancel()
+                self.update_event = None
+
+            self.previous_rx = None
+            self.previous_tx = None
+            self.previous_time = None
+            self.download_label.text = "0.0 B/s"
+            self.upload_label.text = "0.0 B/s"
+
+            if status is None:
+                self.status_label.text = "Мониторинг остановлен"
+
+        if status is not None:
+            self.status_label.text = status
 
     # ========================================================
     # Обновление текущей скорости
@@ -359,6 +517,17 @@ class NetSpeedApp(App):
             self.status_label.text = (
                 f"Ошибка измерения: {error}"
             )
+
+    # ========================================================
+    # Переключение мониторинга
+    # ========================================================
+
+    def toggle_monitoring(self, instance):
+
+        if self.monitoring:
+            self.stop_monitoring(instance)
+        else:
+            self.start_monitoring(instance)
 
     # ========================================================
     # Запуск мониторинга
@@ -476,8 +645,9 @@ class NetSpeedApp(App):
 
                 activity.startService(intent)
 
-            self.status_label.text = (
-                "Команда запуска отправлена"
+            self.set_monitoring_state(
+                True,
+                status="Мониторинг запущен"
             )
 
         except Exception as error:
@@ -512,15 +682,15 @@ class NetSpeedApp(App):
             stopped = activity.stopService(intent)
 
             if stopped:
-
-                self.status_label.text = (
-                    "Фоновый мониторинг остановлен"
+                self.set_monitoring_state(
+                    False,
+                    status="Мониторинг остановлен"
                 )
 
             else:
-
-                self.status_label.text = (
-                    "Фоновая служба не запущена"
+                self.set_monitoring_state(
+                    False,
+                    status="Фоновая служба не запущена"
                 )
 
         except Exception as error:
@@ -548,14 +718,11 @@ class NetSpeedApp(App):
         Вызывается после возвращения в приложение.
         """
 
-        # Сбрасываем предыдущее измерение, чтобы
-        # не показывать среднюю скорость за всё время,
-        # пока приложение было свёрнуто.
-        self.previous_time = None
-
         if platform == "android":
-
-            self.update_speed(0)
+            # Служба могла продолжать работу или остановиться,
+            # пока экран приложения был свёрнут.
+            self.previous_time = None
+            self.sync_monitoring_state()
 
 
 # ============================================================
