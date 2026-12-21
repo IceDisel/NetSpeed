@@ -39,14 +39,14 @@ source.include_exts = py,png,jpg,kv,atlas,json,ttf,xml
 # Исключаем ненужные папки
 # ============================================================
 
-source.exclude_dirs = .git,.idea,.vscode,bin,__pycache__,java
+source.exclude_dirs = .git,.idea,.vscode,bin,__pycache__,java,video_frames
 
 
 # ============================================================
 # Версия приложения
 # ============================================================
 
-version = 1.0.1
+version = 1.0.3
 
 
 # ============================================================

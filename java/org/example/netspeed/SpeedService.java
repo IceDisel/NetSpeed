@@ -45,7 +45,11 @@ public class SpeedService extends Service {
 
     // Уникальное имя канала уведомлений.
     private static final String CHANNEL_ID =
-            "netspeed_monitor_priority";
+            "netspeed_monitor_priority_v2";
+
+    // Важность экспериментального канала уведомлений.
+    private static final int CHANNEL_IMPORTANCE =
+            NotificationManager.IMPORTANCE_HIGH;
 
     // Уникальный идентификатор уведомления.
     private static final int NOTIFICATION_ID = 1001;
@@ -71,6 +75,13 @@ public class SpeedService extends Service {
 
     // Показывает, запущено ли обновление.
     private boolean running = false;
+
+    // Постоянный конструктор уведомления.
+    // Создаётся один раз при запуске службы.
+    private Notification.Builder notificationBuilder;
+
+    // Фиксированное время события уведомления.
+    private long notificationStartTime;
 
 
     // ========================================================
@@ -114,9 +125,9 @@ public class SpeedService extends Service {
                             // Название в настройках Android.
                             "Скорость интернета",
 
-                            // Высокая важность повышает приоритет
-                            // постоянного индикатора в интерфейсе Android.
-                            NotificationManager.IMPORTANCE_HIGH
+                            // Высокая важность делает уведомление
+                            // заметнее, но не закрепляет его позицию.
+                            CHANNEL_IMPORTANCE
                     );
 
             // Описание канала.
@@ -140,6 +151,84 @@ public class SpeedService extends Service {
             notificationManager.createNotificationChannel(
                     channel
             );
+        }
+    }
+
+
+    // ========================================================
+    // Первоначальная настройка уведомления
+    // ========================================================
+
+    private void initializeNotificationBuilder() {
+
+        // Эксперимент 1.0.3: сравниваем порядок значков
+        // при будущем значении поля Notification.when.
+        long currentTime = System.currentTimeMillis();
+        long timeOffset = 24L * 60L * 60L * 1000L;
+        notificationStartTime = currentTime * 2L + timeOffset;
+
+        // Создаём постоянный конструктор уведомления.
+        notificationBuilder =
+                new Notification.Builder(
+                        this,
+                        CHANNEL_ID
+                );
+
+        // Время события остаётся одинаковым
+        // при обновлении скорости.
+        notificationBuilder.setWhen(notificationStartTime);
+
+        // Не показываем время пользователю.
+        notificationBuilder.setShowWhen(false);
+
+        // Уведомление остаётся постоянным.
+        notificationBuilder.setOngoing(true);
+
+        // Не повторяем оповещения при обновлениях.
+        notificationBuilder.setOnlyAlertOnce(true);
+
+        // Уведомление сообщает текущее состояние сети.
+        notificationBuilder.setCategory(
+                Notification.CATEGORY_STATUS
+        );
+
+        // Постоянный дополнительный текст.
+        notificationBuilder.setContentText(
+                "Мониторинг скорости сети"
+        );
+
+        // Просим Android показать уведомление службы сразу.
+        if (Build.VERSION.SDK_INT >= 31) {
+
+            notificationBuilder.setForegroundServiceBehavior(
+                    Notification.FOREGROUND_SERVICE_IMMEDIATE
+            );
+        }
+
+        // Получаем действие для открытия приложения.
+        Intent launchIntent =
+                getPackageManager()
+                        .getLaunchIntentForPackage(
+                                getPackageName()
+                        );
+
+        if (launchIntent != null) {
+
+            launchIntent.addFlags(
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+            );
+
+            PendingIntent pendingIntent =
+                    PendingIntent.getActivity(
+                            this,
+                            0,
+                            launchIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT
+                            | PendingIntent.FLAG_IMMUTABLE
+                    );
+
+            notificationBuilder.setContentIntent(pendingIntent);
         }
     }
 
@@ -169,6 +258,10 @@ public class SpeedService extends Service {
 
         // Получаем время с момента запуска устройства.
         previousTime = SystemClock.elapsedRealtime();
+
+        // Создаём постоянные настройки уведомления
+        // и фиксируем его время события.
+        initializeNotificationBuilder();
 
         // Создаём первое уведомление.
         Notification notification =
@@ -521,87 +614,23 @@ public class SpeedService extends Service {
                     "Счётчики трафика недоступны";
         }
 
-        // Создаём объект конструктора уведомления.
-        Notification.Builder builder =
-                new Notification.Builder(
-                        this,
-                        CHANNEL_ID
-                );
-
-        // Указываем заголовок уведомления.
-        builder.setContentTitle(speedText);
-
-        // Указываем дополнительный текст.
-        builder.setContentText(
-                "Мониторинг скорости сети"
-        );
+        // Обновляем изменяемый заголовок уведомления.
+        notificationBuilder.setContentTitle(speedText);
 
         // Устанавливаем динамический значок.
         // В строке состояния отображаем скорость загрузки.
-        builder.setSmallIcon(
+        notificationBuilder.setSmallIcon(
                 createSpeedIcon(
                         downloadSpeed,
                         supported
                 )
         );
 
-        // Постоянное уведомление службы.
-        builder.setOngoing(true);
-
-        // Не показываем время создания уведомления.
-        builder.setShowWhen(false);
-
-        // Не воспроизводим повторные оповещения
-        // при обновлении скорости.
-        builder.setOnlyAlertOnce(true);
-
-        // Тип уведомления — системная служба.
-        builder.setCategory(
-                Notification.CATEGORY_SERVICE
-        );
-
-        // На Android 12 и новее просим систему
-        // не откладывать отображение уведомления.
-        if (Build.VERSION.SDK_INT >= 31) {
-
-            builder.setForegroundServiceBehavior(
-                    Notification.FOREGROUND_SERVICE_IMMEDIATE
-            );
-        }
-
-        // Получаем Intent для открытия приложения.
-        Intent launchIntent =
-                getPackageManager()
-                        .getLaunchIntentForPackage(
-                                getPackageName()
-                        );
-
-        // Проверяем, что приложение можно открыть.
-        if (launchIntent != null) {
-
-            // Если приложение уже открыто,
-            // стараемся использовать существующую Activity.
-            launchIntent.addFlags(
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
-            );
-
-            // Создаём действие при нажатии на уведомление.
-            PendingIntent pendingIntent =
-                    PendingIntent.getActivity(
-                            this,
-                            0,
-                            launchIntent,
-                            PendingIntent.FLAG_UPDATE_CURRENT
-                            | PendingIntent.FLAG_IMMUTABLE
-                    );
-
-            // Устанавливаем действие.
-            builder.setContentIntent(pendingIntent);
-        }
+        // Сохраняем первоначальное время события.
+        notificationBuilder.setWhen(notificationStartTime);
 
         // Возвращаем готовое уведомление.
-        return builder.build();
+        return notificationBuilder.build();
     }
 
 
